@@ -1,0 +1,173 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4          /* run-time setup: libraries the script expects, backed by the work area */
+5          options dlcreatedir;
+6          libname DATA "%sysfunc(getoption(work))/data";
+NOTE: Library DATA was created.
+NOTE: Libref DATA was successfully assigned as follows:
+      Engine:        PARQUET
+      Physical Name: /tmp/work/r_b790b8b1ef00417f981f8876894e5eb1/work/cda70074-8183-4877-9efe-5380c36c3f1e/data
+7          libname COMB "%sysfunc(getoption(work))/comb";
+NOTE: Library COMB was created.
+NOTE: Libref COMB was successfully assigned as follows:
+      Engine:        PARQUET
+      Physical Name: /tmp/work/r_b790b8b1ef00417f981f8876894e5eb1/work/cda70074-8183-4877-9efe-5380c36c3f1e/comb
+8
+9          /* small mock quarterly extracts for 2006-2017 so the script has something to concatenate */
+10         %macro mock_comb;
+11           %do y = 2006 %to 2017;
+12             data COMB.comb_&y.Q1;
+13               length loan_id $12 seller $8;
+14               loan_id = "L&y.01"; seller = "BankA"; oltv = 80; dti = 30; cscore_b = 700; act_date = mdy(3,31,&y); orig_amt = 200000; act_upb = 190000; loan_age = 2; dlq_stat = 0; zb_code = ""; output;
+15               loan_id = "L&y.02"; seller = "BankB"; oltv = 90; dti = 42; cscore_b = 640; act_date = mdy(3,31,&y); orig_amt = 150000; act_upb = 149000; loan_age = 3; dlq_stat = 3; zb_code = ""; output;
+16             run;
+17           %end;
+18         %mend mock_comb;
+19         %mock_comb;
+
+NOTE: The data set COMB.COMB_2006Q1 has 2 observations and 11 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+
+NOTE: The data set COMB.COMB_2007Q1 has 2 observations and 11 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+
+NOTE: The data set COMB.COMB_2008Q1 has 2 observations and 11 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+
+NOTE: The data set COMB.COMB_2009Q1 has 2 observations and 11 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+
+NOTE: The data set COMB.COMB_2010Q1 has 2 observations and 11 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+
+NOTE: The data set COMB.COMB_2011Q1 has 2 observations and 11 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+
+NOTE: The data set COMB.COMB_2012Q1 has 2 observations and 11 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+
+NOTE: The data set COMB.COMB_2013Q1 has 2 observations and 11 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+
+NOTE: The data set COMB.COMB_2014Q1 has 2 observations and 11 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+
+NOTE: The data set COMB.COMB_2015Q1 has 2 observations and 11 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+
+NOTE: The data set COMB.COMB_2016Q1 has 2 observations and 11 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+
+NOTE: The data set COMB.COMB_2017Q1 has 2 observations and 11 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+20
+21         /* Author: Jonas */
+22         /* Purpose: Merge data sets for each quarter and generate the traning sample*/
+23
+24
+25
+26
+27         * selected loan-level drivers;
+28         %let v_comb = ;
+29
+30         * change the value of this macro variable: Q1-Q4;
+31
+32         %let quater = Q1;
+33
+34
+35         %let y_start = 2006;
+36         %let y_end = 2017;
+37
+38
+39         * genrate the name of data sets;
+40
+41         %let d_comb =;
+42
+43         %macro get_name();
+44           %do i = &y_start %to &y_end;
+45             %let d_comb = &d_comb COMB.comb_&i.&quater;
+46           %end;
+47         %mend get_name;
+48
+49         %get_name();
+50
+51         %put Using data sets: &d_comb;
+Using data sets: COMB.comb_2006Q1 COMB.comb_2007Q1 COMB.comb_2008Q1 COMB.comb_2009Q1 COMB.comb_2010Q1 COMB.comb_2011Q1 COMB.comb_2012Q1 COMB.comb_2013Q1 COMB.comb_2014Q1 COMB.comb_2015Q1 COMB.comb_2016Q1 COMB.comb_2017Q1
+52
+53
+54         * concatenate data sets;
+55         data DATA.combined_&quater;
+56           set &d_comb;
+57           drop seller;
+58         run;
+
+NOTE: There were 2 observations read from the data set COMB.COMB_2006Q1.
+NOTE: There were 2 observations read from the data set COMB.COMB_2007Q1.
+NOTE: There were 2 observations read from the data set COMB.COMB_2008Q1.
+NOTE: There were 2 observations read from the data set COMB.COMB_2009Q1.
+NOTE: There were 2 observations read from the data set COMB.COMB_2010Q1.
+NOTE: There were 2 observations read from the data set COMB.COMB_2011Q1.
+NOTE: There were 2 observations read from the data set COMB.COMB_2012Q1.
+NOTE: There were 2 observations read from the data set COMB.COMB_2013Q1.
+NOTE: There were 2 observations read from the data set COMB.COMB_2014Q1.
+NOTE: There were 2 observations read from the data set COMB.COMB_2015Q1.
+NOTE: There were 2 observations read from the data set COMB.COMB_2016Q1.
+NOTE: There were 2 observations read from the data set COMB.COMB_2017Q1.
+NOTE: The data set DATA.COMBINED_Q1 has 24 observations and 10 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.08 seconds
+      cpu time            0.08 seconds
+      
+
+59
+60

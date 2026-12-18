@@ -1,0 +1,201 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4          /* run-time setup: write two small pipe-delimited mock files (acquisition and performance) next to the work area */
+5          filename acqmock "%sysfunc(getoption(work))/Acquisition_2010Q1.txt";
+6          filename prfmock "%sysfunc(getoption(work))/Performance_2010Q1.txt";
+7
+8          data _null_;
+9            file acqmock;
+10           put "100000000001|R|BANK OF EXAMPLE, N.A.|4.875|200000|360|03/2010|05/2010|80|80|1|35|720|N|P|SF|1|P|NC|278||FRM||1|";
+11           put "100000000002|B|SAMPLE MORTGAGE CO|5.125|150000|360|02/2010|04/2010|90|90|2|42|665|Y|R|PU|1|P|VA|235||FRM||1|";
+12           put "100000000003|C|EXAMPLE FUNDING LLC|4.750|310000|360|03/2010|05/2010|70|70|1|28|770|N|C|SF|1|I|NC|277||FRM||1|";
+13         run;
+NOTE: Writing to fileref acqmock (/tmp/work/r_d95bdd008e0d490a9d065ba46497d030/work/49d333fb-8f55-4ecb-9b15-145a67f52004/Acquisition_2010Q1.txt)
+
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+14
+15         data _null_;
+16           file prfmock;
+17           put "100000000001|03/01/2010|BANK OF EXAMPLE, N.A.|4.875|199500|1|359|359|02/2040|27401|0|N|||||||||||||||||||||";
+18           put "100000000001|04/01/2010|BANK OF EXAMPLE, N.A.|4.875|199000|2|358|358|02/2040|27401|0|N|||||||||||||||||||||";
+19           put "100000000002|03/01/2010|SAMPLE MORTGAGE CO|5.125|149700|1|359|359|01/2040|23501|1|N|||||||||||||||||||||";
+20           put "100000000003|03/01/2010|EXAMPLE FUNDING LLC|4.750|309500|1|359|359|02/2040|27701|0|N|||||||||||||||||||||";
+21         run;
+NOTE: Writing to fileref prfmock (/tmp/work/r_d95bdd008e0d490a9d065ba46497d030/work/49d333fb-8f55-4ecb-9b15-145a67f52004/Performance_2010Q1.txt)
+
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+22
+23         %let directory = %sysfunc(getoption(work))/;
+24
+25         %let acq_head = loan_id :$12.     orig_chn :$1.     seller :$80.
+26                         orig_rt           orig_amt          orig_trm
+27                         x_orig_date :$7.  x_first_pay :$7.  oltv
+28                         ocltv             num_bo            dti
+29                         cscore_b          fthb_flg :$1.     purpose :$1.
+30                         prop_typ :$2.     num_unit          occ_stat :$1.
+31                         state :$2.        zip_3 :$3.        mi_pct
+32                         x_prod_type :$3.  cscore_c          mi_type
+33                         relo_flg :$1.
+34                         ;
+35
+36         %let perf_head = loan_id :$12.       x_period :$10.     y_servicer :$80.
+37                          y_curr_rte          y_act_upb          x_loan_age
+38                          y_rem_mths          x_adj_rem_months   x_maturity_date :$7.
+39                          msa :$5.            x_dlq_status :$3.  y_mod_ind :$1.
+40                          z_zb_code :$2.      x_zb_date :$7.     x_lpi_dte :$10.
+41                          x_fcc_dte :$10.     x_disp_dte :$10.   fcc_cost
+42                          pp_cost             ar_cost            ie_cost
+43                          tax_cost            ns_procs           ce_procs
+44                          rmw_procs           o_procs            non_int_upb
+45                          prin_forg_upb_fhfa  repch_flag :$1.    prin_forg_upb_o
+46                          serv_transfer :$1.
+47                          ;
+48
+49         %macro file_import (quarter);
+50           data acq_&quarter (drop=x_orig_date zip x_first_pay x_prod_type);
+51             infile "&directory.Acquisition_&quarter..txt" delimiter='|' MISSOVER DSD
+52               lrecl=32767;
+53             input &acq_head;
+54             ** date conversion - convert mm/yyyy to sas date **;
+55             format orig_dte frst_dte mmddyy8.;
+56             orig_dte=mdy(input(substr(x_orig_date, 1, 2), 2.), 1,
+57               input(substr(x_orig_date, 4, 4), 4.));
+58             frst_dte=mdy(input(substr(x_first_pay, 1, 2), 2.), 1,
+59               input(substr(x_first_pay, 4, 4), 4.));
+60             ** product **;
+61             length product $ 4;
+62             product='fr30';
+63           run;
+64
+65           data act_&quarter (drop=x_zb_date x_period x_maturity_date X_LPI_dte X_fcc_dte
+66               X_disp_dte);
+67             infile "&directory.Performance_&quarter..txt" delimiter='|' MISSOVER DSD
+68               lrecl=32767;
+69             input &perf_head;
+70             ** date conversion - mm/yyyy to sas date **;
+71             format zb_dte maturity_date monthly_rpr_prd lpi_date fcc_date disp_date
+72               mmddyy8.;
+73             zb_dte=mdy(input(substr(x_zb_date, 1, 2), 2.), 1, input(substr(x_zb_date, 4,
+74               4), 4.));
+75             maturity_date=mdy(input(substr(x_maturity_date, 1, 2), 2.), 1,
+76               input(substr(x_maturity_date, 4, 4), 4.));
+77             ** date conversion - mm/dd/yyyy string to sas date **;
+78             monthly_rpr_prd=mdy(input(substr(x_period, 1, 2), 2.), 1,
+79               input(substr(x_period, 7, 4), 4.));
+80             lpi_date=mdy(input(substr(x_lpi_dte, 1, 2), 2.), 1, input(substr(x_lpi_dte,
+81               7, 4), 4.));
+82             fcc_date=mdy(input(substr(x_fcc_dte, 1, 2), 2.), 1, input(substr(x_fcc_dte,
+83               7, 4), 4.));
+84             disp_date=mdy(input(substr(x_disp_dte, 1, 2), 2.), 1,
+85               input(substr(x_disp_dte, 7, 4), 4.));
+86           run;
+87
+88         %mend;
+89
+90         /* import one quarter of the mock files */
+91         %file_import(2010Q1);
+NOTE: Reading from file '/tmp/work/r_d95bdd008e0d490a9d065ba46497d030/work/49d333fb-8f55-4ecb-9b15-145a67f52004/Acquisition_2010Q1.txt' (work/49d333fb-8f55-4ecb-9b15-145a67f52004/Acquisition_2010Q1.txt)
+WARNING: The variable zip in the DROP, KEEP, or RENAME list has never been referenced.
+
+NOTE: 3 records were read from the infile '/tmp/work/r_d95bdd008e0d490a9d065ba46497d030/work/49d333fb-8f55-4ecb-9b15-145a67f52004/Acquisition_2010Q1.txt'.
+NOTE: The data set WORK.ACQ_2010Q1 has 3 observations and 25 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+NOTE: Reading from file '/tmp/work/r_d95bdd008e0d490a9d065ba46497d030/work/49d333fb-8f55-4ecb-9b15-145a67f52004/Performance_2010Q1.txt' (work/49d333fb-8f55-4ecb-9b15-145a67f52004/Performance_2010Q1.txt)
+NOTE: Invalid second argument to function SUBSTR.
+NOTE: Invalid second argument to function SUBSTR.
+NOTE: Invalid second argument to function SUBSTR.
+NOTE: Invalid second argument to function SUBSTR.
+NOTE: Invalid second argument to function SUBSTR.
+NOTE: Invalid second argument to function SUBSTR.
+NOTE: Invalid second argument to function SUBSTR.
+NOTE: Invalid second argument to function SUBSTR.
+RULE:     ----+----1----+----2----+----3----+----4----+----5----+----6----+----7----+----8----+----9----+----0----+----1
+1         100000000001|03/01/2010|BANK OF EXAMPLE, N.A.|4.875|199500|1|359|359|02/2040|27401|0|N||||||||||||||||||||| 107
+loan_id=100000000001 x_period=03/01/2010 y_servicer=BANK OF EXAMPLE, N.A. y_curr_rte=4.875 y_act_upb=199500 x_loan_age=1
+y_rem_mths=359 x_adj_rem_months=359 x_maturity_date=02/2040 msa=27401 x_dlq_status=0 y_mod_ind=N z_zb_code=  x_zb_date= 
+x_lpi_dte=  x_fcc_dte=  x_disp_dte=  fcc_cost=. pp_cost=. ar_cost=. ie_cost=. tax_cost=. ns_procs=. ce_procs=.
+rmw_procs=. o_procs=. non_int_upb=. prin_forg_upb_fhfa=. repch_flag=  prin_forg_upb_o=. serv_transfer=  zb_dte=.
+maturity_date=02/01/40 monthly_rpr_prd=03/01/10 lpi_date=. fcc_date=. disp_date=. _ERROR_=1 _N_=1
+NOTE: Invalid second argument to function SUBSTR.
+NOTE: Invalid second argument to function SUBSTR.
+NOTE: Invalid second argument to function SUBSTR.
+NOTE: Invalid second argument to function SUBSTR.
+NOTE: Invalid second argument to function SUBSTR.
+NOTE: Invalid second argument to function SUBSTR.
+NOTE: Invalid second argument to function SUBSTR.
+NOTE: Invalid second argument to function SUBSTR.
+2         100000000001|04/01/2010|BANK OF EXAMPLE, N.A.|4.875|199000|2|358|358|02/2040|27401|0|N||||||||||||||||||||| 107
+loan_id=100000000001 x_period=04/01/2010 y_servicer=BANK OF EXAMPLE, N.A. y_curr_rte=4.875 y_act_upb=199000 x_loan_age=2
+y_rem_mths=358 x_adj_rem_months=358 x_maturity_date=02/2040 msa=27401 x_dlq_status=0 y_mod_ind=N z_zb_code=  x_zb_date= 
+x_lpi_dte=  x_fcc_dte=  x_disp_dte=  fcc_cost=. pp_cost=. ar_cost=. ie_cost=. tax_cost=. ns_procs=. ce_procs=.
+rmw_procs=. o_procs=. non_int_upb=. prin_forg_upb_fhfa=. repch_flag=  prin_forg_upb_o=. serv_transfer=  zb_dte=.
+maturity_date=02/01/40 monthly_rpr_prd=04/01/10 lpi_date=. fcc_date=. disp_date=. _ERROR_=1 _N_=2
+NOTE: Invalid second argument to function SUBSTR.
+NOTE: Invalid second argument to function SUBSTR.
+NOTE: Invalid second argument to function SUBSTR.
+NOTE: Invalid second argument to function SUBSTR.
+NOTE: Invalid second argument to function SUBSTR.
+NOTE: Invalid second argument to function SUBSTR.
+NOTE: Invalid second argument to function SUBSTR.
+NOTE: Invalid second argument to function SUBSTR.
+3         100000000002|03/01/2010|SAMPLE MORTGAGE CO|5.125|149700|1|359|359|01/2040|23501|1|N||||||||||||||||||||| 104
+loan_id=100000000002 x_period=03/01/2010 y_servicer=SAMPLE MORTGAGE CO y_curr_rte=5.125 y_act_upb=149700 x_loan_age=1
+y_rem_mths=359 x_adj_rem_months=359 x_maturity_date=01/2040 msa=23501 x_dlq_status=1 y_mod_ind=N z_zb_code=  x_zb_date= 
+x_lpi_dte=  x_fcc_dte=  x_disp_dte=  fcc_cost=. pp_cost=. ar_cost=. ie_cost=. tax_cost=. ns_procs=. ce_procs=.
+rmw_procs=. o_procs=. non_int_upb=. prin_forg_upb_fhfa=. repch_flag=  prin_forg_upb_o=. serv_transfer=  zb_dte=.
+maturity_date=01/01/40 monthly_rpr_prd=03/01/10 lpi_date=. fcc_date=. disp_date=. _ERROR_=1 _N_=3
+NOTE: Invalid second argument to function SUBSTR.
+NOTE: Invalid second argument to function SUBSTR.
+NOTE: Invalid second argument to function SUBSTR.
+NOTE: Invalid second argument to function SUBSTR.
+NOTE: Invalid second argument to function SUBSTR.
+NOTE: Invalid second argument to function SUBSTR.
+NOTE: Invalid second argument to function SUBSTR.
+NOTE: Invalid second argument to function SUBSTR.
+4         100000000003|03/01/2010|EXAMPLE FUNDING LLC|4.750|309500|1|359|359|02/2040|27701|0|N||||||||||||||||||||| 105
+loan_id=100000000003 x_period=03/01/2010 y_servicer=EXAMPLE FUNDING LLC y_curr_rte=4.75 y_act_upb=309500 x_loan_age=1
+y_rem_mths=359 x_adj_rem_months=359 x_maturity_date=02/2040 msa=27701 x_dlq_status=0 y_mod_ind=N z_zb_code=  x_zb_date= 
+x_lpi_dte=  x_fcc_dte=  x_disp_dte=  fcc_cost=. pp_cost=. ar_cost=. ie_cost=. tax_cost=. ns_procs=. ce_procs=.
+rmw_procs=. o_procs=. non_int_upb=. prin_forg_upb_fhfa=. repch_flag=  prin_forg_upb_o=. serv_transfer=  zb_dte=.
+maturity_date=02/01/40 monthly_rpr_prd=03/01/10 lpi_date=. fcc_date=. disp_date=. _ERROR_=1 _N_=4
+
+NOTE: 4 records were read from the infile '/tmp/work/r_d95bdd008e0d490a9d065ba46497d030/work/49d333fb-8f55-4ecb-9b15-145a67f52004/Performance_2010Q1.txt'.
+NOTE: The data set WORK.ACT_2010Q1 has 4 observations and 31 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+92
+93         proc print data = acq_2010Q1;
+94         run;
+
+NOTE: There were 3 observations read from the data set WORK.ACQ_2010Q1.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+95         proc print data = act_2010Q1;
+96         run;
+
+NOTE: There were 4 observations read from the data set WORK.ACT_2010Q1.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+

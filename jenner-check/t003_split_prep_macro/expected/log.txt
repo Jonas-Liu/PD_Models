@@ -1,0 +1,143 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4          /* run-time setup: the PD_DATA library the script expects, backed by the work area */
+5          options dlcreatedir;
+6          libname PD_DATA "%sysfunc(getoption(work))/pd_data";
+NOTE: Library PD_DATA was created.
+NOTE: Libref PD_DATA was successfully assigned as follows:
+      Engine:        PARQUET
+      Physical Name: /tmp/work/r_78858333d9f143cfa9e231aafd18dc89/work/e8bcbfc2-b0fe-490a-acc4-69269842118e/pd_data
+7
+8          /* small mock DEL data set: 30 loans, 4 quarterly records each */
+9          data PD_DATA.DEL;
+10           length loan_id $12 next_stat $3 fthb_flg Prop_typ Purpose Occ_stat $1;
+11           do i = 1 to 30;
+12             loan_id = cats("L", put(i, z4.));
+13             orig_dte = mdy(1 + mod(i,12), 1, 2013 + mod(i,5));
+14             Orig_amt = 100000 + 7000*i; oltv = 60 + mod(i*3,35); dti = 20 + mod(i*7,25);
+15             curr_rte = 3.5 + mod(i,5)/4; cscore_b = 600 + mod(i*11,180);
+16             loan_age = 3; hs = 1000 + i; ump = 4 + mod(i,5)/2; gdp = 2 + mod(i,3)/2; ppi = 100 + i; hpi = 150 + i;
+17             Num_unit = 1; fthb_flg = "N"; Prop_typ = "SF"; Purpose = "P"; Occ_stat = "P";
+18             do q = 1 to 4;
+19               act_date = intnx("quarter", orig_dte, q);
+20               act_upb = Orig_amt * (1 - 0.02*q);
+21               next_stat = ifc(mod(i+q,5)=0, "SDQ", "DEL");
+22               output;
+23             end;
+24           end;
+25           format orig_dte act_date date9.;
+26           drop i q;
+27         run;
+
+NOTE: The data set PD_DATA.DEL has 120 observations and 21 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+28
+29         /* Author: Jonas */
+30         /* Purpose: Build multinomial logistic regression */
+31
+32         %let t_year = 2016;
+33         %let t_rate = 0.8;
+34         %let t_seed = 7919;
+35
+36         %let cvar = fthb_flg Num_unit Prop_typ Purpose Occ_stat;
+37         %let var = Orig_amt oltv dti curr_rte cscore_b loan_age hs ump gdp ppi hpi &cvar;
+38
+39
+40         %macro prep(d_pd);
+41           * get the out-of-sample data;
+42           data PD_DATA.out_&d_pd PD_DATA._&d_pd;
+43             set PD_DATA.&d_pd (keep = loan_id orig_dte act_date next_stat act_upb &var);
+44
+45             format yqtr yyq.;
+46             yqtr = yyq(year(act_date),qtr(act_date));
+47
+48             if missing(act_upb) then act_upb = Orig_amt;
+49
+50
+51             if orig_dte lt "01Jan&t_year."d then output PD_DATA._&d_pd;
+52               else output PD_DATA.out_&d_pd;
+53           run;
+54
+55           proc sort data = PD_DATA._&d_pd;
+56             by loan_id;
+57           run;
+58
+59           proc sort data = PD_DATA._&d_pd(keep = loan_id) nodupkey out = list;
+60             by loan_id;
+61           run;
+62
+63           * crate the training set;
+64           proc surveyselect data = list noprint outall
+65                           method = SRS
+66                              out = list (rename = (selected = train_flg))
+67                             rate = &t_rate
+68                             seed = &t_seed;
+69           run;
+70
+71           data PD_DATA.train_&d_pd PD_DATA.test_&d_pd;
+72             merge PD_DATA._&d_pd list;
+73             by loan_id;
+74             if train_flg = 1 then output PD_DATA.train_&d_pd;
+75             if train_flg = 0 then output PD_DATA.test_&d_pd;
+76             drop train_flg;
+77           run;
+78
+79         %mend prep;
+80
+81         /* caller added for this check */
+82         %prep(DEL);
+
+NOTE: There were 100 observations read from the data set PD_DATA.DEL.
+NOTE: The data set PD_DATA.OUT_DEL has 40 observations and 22 variables.
+NOTE: The data set PD_DATA._DEL has 60 observations and 22 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+NOTE: There were 60 observations read from the data set PD_DATA._DEL.
+NOTE: The data set PD_DATA._DEL has 60 observations and 22 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+NOTE: There were 60 observations read from the data set PD_DATA._DEL.
+NOTE: 45 observations with duplicate key values were deleted.
+NOTE: The data set WORK.LIST has 15 observations and 1 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+NOTE: PROCEDURE SURVEYSELECT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+
+NOTE: There were 60 observations read from the data set PD_DATA._DEL.
+NOTE: There were 15 observations read from the data set WORK.LIST.
+NOTE: The data set PD_DATA.TRAIN_DEL has 48 observations and 22 variables.
+NOTE: The data set PD_DATA.TEST_DEL has 12 observations and 22 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.02 seconds
+      cpu time            0.02 seconds
+      
+
+83
+84         proc freq data = PD_DATA.train_DEL;
+85           tables next_stat;
+86         run;
+NOTE: There were 48 observations read from the data set PD_DATA.TRAIN_DEL.
+NOTE: PROCEDURE FREQ used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+

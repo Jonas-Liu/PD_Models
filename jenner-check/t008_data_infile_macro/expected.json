@@ -1,0 +1,21 @@
+{
+  "_captured_at": "2026-12-18T04:49:51.448932Z",
+  "_captured_run_id": "r_d95bdd008e0d490a9d065ba46497d030",
+  "status": "ok",
+  "exit_code": 1,
+  "log_contains": [
+    "NOTE: The data set WORK.ACQ_2010Q1 has 3 observations and 25 variables.",
+    "NOTE: The data set WORK.ACT_2010Q1 has 4 observations and 31 variables.",
+    "NOTE: PROCEDURE PRINT used (Total process time):"
+  ],
+  "log_does_not_contain": [
+    "ERROR:",
+    "[JENNER-ERROR"
+  ],
+  "diagnostics": {
+    "parse_warnings": [
+      "The variable zip in the DROP, KEEP, or RENAME list has never been referenced."
+    ],
+    "runtime_warnings": []
+  }
+}

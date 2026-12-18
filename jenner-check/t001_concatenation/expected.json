@@ -1,0 +1,20 @@
+{
+  "_captured_at": "2026-12-18T04:49:59.194657Z",
+  "_captured_run_id": "r_b790b8b1ef00417f981f8876894e5eb1",
+  "status": "ok",
+  "exit_code": 0,
+  "log_contains": [
+    "NOTE: The data set COMB.COMB_2006Q1 has 2 observations and 11 variables.",
+    "NOTE: The data set COMB.COMB_2007Q1 has 2 observations and 11 variables.",
+    "NOTE: The data set COMB.COMB_2008Q1 has 2 observations and 11 variables.",
+    "NOTE: The data set COMB.COMB_2009Q1 has 2 observations and 11 variables."
+  ],
+  "log_does_not_contain": [
+    "ERROR:",
+    "[JENNER-ERROR"
+  ],
+  "diagnostics": {
+    "parse_warnings": [],
+    "runtime_warnings": []
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "bundle": "t002_summary_pd_scatter",
+  "source_file": "Data Analysis/Analysis/summary.sas",
+  "source_blob_sha": "418e804b753df5be9cc8a44684a0c6856f05709d",
+  "source_commit": "d68cddb6a486e6777c44b5bc5409e54cdcb90972",
+  "notes": "Their PD summary script (freq tables, pd_scatter macro, sgscatter, univariate), unmodified; autoexec supplies a mock DATA.sample_Q1 / DATA.sample and report path."
+}

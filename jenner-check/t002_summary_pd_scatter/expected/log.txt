@@ -1,0 +1,438 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4          /* run-time setup: libraries and report path the script expects, backed by the work area */
+5          options dlcreatedir;
+6          libname DATA "%sysfunc(getoption(work))/data";
+NOTE: Library DATA was created.
+NOTE: Libref DATA was successfully assigned as follows:
+      Engine:        PARQUET
+      Physical Name: /tmp/work/r_3aaac97f0aca46329ce3049957883fc6/work/36cdf835-e138-4ddb-b04e-bbcd9bbbbe48/data
+7          %let p_report = %sysfunc(getoption(work));
+8
+9          /* small mock loan-level sample for Q1 */
+10         data DATA.sample_Q1;
+11           length loan_id $12 zb_code $2;
+12           do i = 1 to 30;
+13             loan_id = cats("L", put(i, z4.));
+14             oltv = 60 + mod(i*7, 35);
+15             dti = 20 + mod(i*5, 30);
+16             cscore_b = 600 + mod(i*13, 200);
+17             orig_amt = 100000 + i*5000;
+18             act_upb = orig_amt - 1000*i;
+19             do q = 1 to 3;
+20               act_date = intnx("quarter", mdy(1,1,2010), q-1);
+21               loan_age = 3*q;
+22               dlq_stat = 0;
+23               zb_code = "";
+24               if mod(i,7) = 0 and q = 3 then dlq_stat = 4;
+25               if mod(i,11) = 0 and q = 3 then do; dlq_stat = 999; zb_code = "01"; end;
+26               output;
+27             end;
+28           end;
+29           format act_date date9.;
+30           drop i q;
+31         run;
+
+NOTE: The data set DATA.SAMPLE_Q1 has 90 observations and 10 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+32
+33         /* the script's first block reads the combined sample */
+34         data DATA.sample;
+35           set DATA.sample_Q1;
+36         run;
+
+NOTE: There were 90 observations read from the data set DATA.SAMPLE_Q1.
+NOTE: The data set DATA.SAMPLE has 90 observations and 10 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+37
+38         /* Author: Jonas */
+39
+40         /* Purpose: Example of Statistics analysis on sample data */
+41
+42         options nodate;
+43         /*
+44         options nodate;
+45         ods pdf file = "&p_report.Contents.pdf"
+46                 style = Sapphire;
+47
+48         title "Content Table";
+49
+50         proc contents data = DATA.loan varnum;
+51
+52           ods select Position;
+53           ods output Position = content;
+54         run;
+55         title;
+56
+57         ods pdf close;
+58
+59         */
+60
+61         * prepare data for calculating PD;
+62         data DATA.tmp;
+63           set DATA.sample;
+64           label def_flg = "Default Flag";
+65           if missing(dlq_stat) then delete;
+66           else do;
+67             if dlq_stat < 3 then def_flg = 0;
+68             else if dlq_stat = 999 and (nmiss(zb_code) or zb_code in ("01" "06")) then def_flg = 0;
+69             else def_flg = 1;
+70           end;
+71         run;
+NOTE: Character values have been converted to numeric values at the places given by: (Line):(Column).
+      68:39
+
+NOTE: There were 90 observations read from the data set DATA.SAMPLE.
+NOTE: The data set DATA.TMP has 90 observations and 11 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+72
+73         proc sort data = DATA.tmp;
+74           by loan_id descending def_flg;
+75         run;
+NOTE: There were 90 observations read from the data set DATA.TMP.
+NOTE: The data set DATA.TMP has 90 observations and 11 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+76
+77         * PD time series scatter plot;
+78         ods output CrossTabFreqs = tmp;
+79         proc freq data = DATA.tmp;
+80           table act_date*def_flg;
+81         run;
+NOTE: There were 90 observations read from the data set DATA.TMP.
+NOTE: PROCEDURE FREQ used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+82
+83         data tmp(keep = act_date rowpercent);
+84           set tmp;
+85           label rowpercent = "Probability of Default(%)";
+86
+87
+88         * change the value of this macro variable: Q1-Q4;
+89         %let quater = Q1;
+90
+91         %let d_comb = DATA.sample_&quater;
+92         /* %let d_comb = DATA.sample_Q1 DATA.sample_Q2 DATA.sample_Q3 DATA.sample_Q4 */
+93
+94         %let v_comb = loan_id oltv dti cscore_b act_date orig_amt act_upb loan_age dlq_stat zb_code;
+95
+96
+97         * prepare data for calculating PD;
+98         data DATA.tmp;
+
+NOTE: There were 12 observations read from the data set WORK.TMP.
+NOTE: The data set WORK.TMP has 12 observations and 2 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+99           set &d_comb;
+100          label def_flg = "Default Flag";
+101          if missing(dlq_stat) then delete;
+102          else do;
+103            if dlq_stat < 3 then def_flg = 0;
+104            else if dlq_stat = 999 and (nmiss(zb_code) or zb_code in ("01" "06")) then def_flg = 0;
+105            else def_flg = 1;
+106          end;
+107          keep &v_comb def_flg;
+108        run;
+NOTE: Character values have been converted to numeric values at the places given by: (Line):(Column).
+      104:39
+
+NOTE: There were 90 observations read from the data set DATA.SAMPLE_Q1.
+NOTE: The data set DATA.TMP has 90 observations and 11 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+109
+110        proc sort data = DATA.tmp;
+111          by loan_id descending def_flg;
+112        run;
+NOTE: There were 90 observations read from the data set DATA.TMP.
+NOTE: The data set DATA.TMP has 90 observations and 11 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+113
+114        * PD time series scatter plot;
+115        ods output CrossTabFreqs = tmp;
+116        proc freq data = DATA.tmp;
+117          table act_date*def_flg;
+118        run;
+NOTE: There were 90 observations read from the data set DATA.TMP.
+NOTE: PROCEDURE FREQ used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+119
+120        data tmp(keep = act_date rowpercent);
+121          set tmp;
+122          label rowpercent = "Probability of Default (%)";
+123          if def_flg = 1 & _type_ = "11";
+124        run;
+
+NOTE: There were 12 observations read from the data set WORK.TMP.
+NOTE: The data set WORK.TMP has 3 observations and 2 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+125
+126
+127
+128        ods powerpoint file = "&p_report/_summary.ppt"
+129
+130                       style = Sapphire;
+131
+132        ods graphics on / width=4in height=4in;
+NOTE: ODS Graphics is ON (width=4in, height=4in, format=SVG).
+133
+134        title "Scatter Plots of PD";
+135        proc sgscatter data = tmp;
+136          compare X = act_date Y = rowpercent / grid;
+137        run;
+NOTE: PROCEDURE SGSCATTER used (Total process time):
+      real time           0.14 seconds
+      cpu time            0.12 seconds
+      
+
+138        title;
+139
+140        ods powerpoint exclude all;
+NOTE: ODS POWERPOINT: exclude list set to: all
+141
+142
+143        %macro pd_scatter(driver, n_driver);
+144
+145          data tmp;
+146            set DATA.tmp;
+147            by loan_id;
+148            if first.loan_id;
+149            keep &driver loan_id def_flg;
+150          run;
+151
+152
+153          ods output CrossTabFreqs = tmp2;
+154          proc freq data = tmp;
+155            table &driver.*def_flg;
+156          run;
+157
+158
+159          data tmp2(keep = &driver rowpercent);
+160            label rowpercent = "Probability of Default (%)";
+161            set tmp2;
+162            if def_flg = 1 & _type_ = "11";
+163          run;
+164
+165          ods powerpoint exclude none;
+166
+167          title "Scatter Plots of PD by &n_driver";
+168          proc sgscatter data = tmp2;
+169            compare X = &driver Y = rowpercent / grid;
+170          run;
+171          title;
+172
+173          title "Univariate Analysis of &n_driver";
+174          proc univariate data = tmp;
+175          var &driver;
+176
+177          ods select Moments BasicMeasures ExtremeObs MissingValues;
+178
+179          run;
+180          title;
+181
+182          ods powerpoint exclude all;
+183        %mend pd_scatter;
+184
+185
+186        %macro scatterloop;
+187          %pd_scatter(oltv, LTV);
+188          %pd_scatter(dti, DTI);
+189          %pd_scatter(cscore_b, FICO);
+190        %mend scatterloop;
+191
+192        %scatterloop;
+
+NOTE: There were 90 observations read from the data set DATA.TMP.
+NOTE: The data set WORK.TMP has 30 observations and 3 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+NOTE: There were 30 observations read from the data set WORK.TMP.
+NOTE: PROCEDURE FREQ used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+
+NOTE: There were 18 observations read from the data set WORK.TMP2.
+NOTE: The data set WORK.TMP2 has 5 observations and 2 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+NOTE: ODS POWERPOINT: exclude list set to: none
+NOTE: PROCEDURE SGSCATTER used (Total process time):
+      real time           0.08 seconds
+      cpu time            0.08 seconds
+      
+
+NOTE: There were 30 observations read from the data set WORK.TMP.
+NOTE: PROCEDURE UNIVARIATE used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+NOTE: ODS POWERPOINT: exclude list set to: all
+
+NOTE: There were 90 observations read from the data set DATA.TMP.
+NOTE: The data set WORK.TMP has 30 observations and 3 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+NOTE: There were 30 observations read from the data set WORK.TMP.
+NOTE: PROCEDURE FREQ used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+
+NOTE: There were 21 observations read from the data set WORK.TMP2.
+NOTE: The data set WORK.TMP2 has 6 observations and 2 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+NOTE: ODS POWERPOINT: exclude list set to: none
+NOTE: PROCEDURE SGSCATTER used (Total process time):
+      real time           0.08 seconds
+      cpu time            0.08 seconds
+      
+
+NOTE: There were 30 observations read from the data set WORK.TMP.
+NOTE: PROCEDURE UNIVARIATE used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+NOTE: ODS POWERPOINT: exclude list set to: all
+
+NOTE: There were 90 observations read from the data set DATA.TMP.
+NOTE: The data set WORK.TMP has 30 observations and 3 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+NOTE: There were 30 observations read from the data set WORK.TMP.
+NOTE: PROCEDURE FREQ used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+
+NOTE: There were 93 observations read from the data set WORK.TMP2.
+NOTE: The data set WORK.TMP2 has 30 observations and 2 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+NOTE: ODS POWERPOINT: exclude list set to: none
+NOTE: PROCEDURE SGSCATTER used (Total process time):
+      real time           0.08 seconds
+      cpu time            0.08 seconds
+      
+
+NOTE: There were 30 observations read from the data set WORK.TMP.
+NOTE: PROCEDURE UNIVARIATE used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+NOTE: ODS POWERPOINT: exclude list set to: all
+193
+194        ods powerpoint close;
+WARNING: ODS POWERPOINT: STYLE=Sapphire is not one of the presentation styles (PowerPointLight, PowerPointDark) or a style PROC TEMPLATE defines; PowerPointLight is used.
+NOTE: ODS POWERPOINT: wrote slide deck to /tmp/work/r_3aaac97f0aca46329ce3049957883fc6/work/36cdf835-e138-4ddb-b04e-bbcd9bbbbe48/_summary.ppt.
+195
+196
+197
+198        proc datasets lib = DATA nolist;
+199          delete tmp;
+200        run;
+201
+202        /*
+203        ods pdf file = "&p_anly.Summaries.pdf"
+204                style = Sapphire
+205                startpage = never;
+206        options orientation = landscape;
+207
+208        title "Statistics Summaries of &quater data (firm = &bank)";
+209
+210        proc means data = &d_comb
+211          min mean median mode max std range
+212          maxdec = 0
+213          nmiss;
+214          var &v_comb;
+215        run;
+216        options orientation = portrait;
+217        title2 "Missing Data Values";
+218        proc sql;
+219          select varname "Variable Name", label "Label",
+220                 count "Frequency of Missing Values",
+221                 countnobs "Percent of Total Observations"
+222            from tmp;
+223        quit;
+224        title2 "Frequencies of Last Status";
+225        footnote j=left "1 = 30 – 59 days; 2 = 60 – 89 days; Sequence continues thereafter for every 30 day period";
+226        footnote2 j=left "C = Current, or less than 30 days past due; F = Deed-in-Lieu, REO; L = Reperforming Loan Sale;
+227         N = Note Sale; P = Prepaid or Matured; R = Repurchased; S = Short Sale; T = Third Party Sale; X = missing";
+228        proc freq data = &d_comb;
+229          tables last_stat;
+230        run;
+231        title;
+232        footnote;
+233        ods pdf close;
+234
+235        */
+236        quit;
+NOTE: Deleting DATA.TMP (memtype=DATA).
+NOTE: PROCEDURE DATASETS used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+

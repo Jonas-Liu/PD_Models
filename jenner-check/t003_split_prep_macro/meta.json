@@ -1,0 +1,7 @@
+{
+  "bundle": "t003_split_prep_macro",
+  "source_file": "PD Model/Method/spliting.sas",
+  "source_blob_sha": "beb6a3df8e82c9e216cb3a93b598ed292e4c88df",
+  "source_commit": "d68cddb6a486e6777c44b5bc5409e54cdcb90972",
+  "notes": "Their %prep macro (train/out-of-sample split with surveyselect) verbatim, plus a short caller and a PROC FREQ; autoexec supplies a mock PD_DATA.DEL."
+}

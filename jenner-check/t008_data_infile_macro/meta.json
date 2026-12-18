@@ -1,0 +1,7 @@
+{
+  "bundle": "t008_data_infile_macro",
+  "source_file": "Data Analysis/Import/data_infile.sas",
+  "source_blob_sha": "3d30be486e781b4fddc2c2cab353a19c6ac3db64",
+  "source_commit": "d68cddb6a486e6777c44b5bc5409e54cdcb90972",
+  "notes": "Their %file_import macro for the pipe-delimited acquisition/performance files; the directory line points at the work area, a caller and two PROC PRINTs were added, autoexec writes tiny mock files."
+}
