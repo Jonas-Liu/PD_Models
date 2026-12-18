@@ -1,0 +1,20 @@
+{
+  "_captured_at": "2026-12-18T04:49:47.292376Z",
+  "_captured_run_id": "r_78858333d9f143cfa9e231aafd18dc89",
+  "status": "ok",
+  "exit_code": 0,
+  "log_contains": [
+    "NOTE: The data set PD_DATA.DEL has 120 observations and 21 variables.",
+    "NOTE: The data set PD_DATA.OUT_DEL has 40 observations and 22 variables.",
+    "NOTE: The data set PD_DATA._DEL has 60 observations and 22 variables.",
+    "NOTE: PROCEDURE SORT used (Total process time):"
+  ],
+  "log_does_not_contain": [
+    "ERROR:",
+    "[JENNER-ERROR"
+  ],
+  "diagnostics": {
+    "parse_warnings": [],
+    "runtime_warnings": []
+  }
+}

@@ -1,0 +1,172 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4          /* run-time setup: library and export folder the script expects, backed by the work area */
+5          options dlcreatedir;
+6          libname DATA "%sysfunc(getoption(work))/data";
+NOTE: Library DATA was created.
+NOTE: Libref DATA was successfully assigned as follows:
+      Engine:        PARQUET
+      Physical Name: /tmp/work/r_df21baed98c44a01bd06161b52ad2534/work/41e24b00-50f1-46fe-9678-861d2ad2236e/data
+7          %let p_data = %sysfunc(getoption(work));
+8
+9          /* small mock quarterly samples */
+10         %macro mock_q;
+11           %do q = 1 %to 4;
+12             data DATA.sample_Q&q;
+13               length loan_id $12;
+14               do i = 1 to 5;
+15                 loan_id = cats("Q&q", "L", put(i, z3.));
+16                 tran_flg = 1;
+17                 oltv = 70 + i*3 + &q;
+18                 dti = 25 + i*2;
+19                 cscore_b = 650 + i*10;
+20                 output;
+21               end;
+22               drop i;
+23             run;
+24           %end;
+25         %mend mock_q;
+26         %mock_q;
+
+NOTE: The data set DATA.SAMPLE_Q1 has 5 observations and 5 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+
+NOTE: The data set DATA.SAMPLE_Q2 has 5 observations and 5 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+
+NOTE: The data set DATA.SAMPLE_Q3 has 5 observations and 5 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+
+NOTE: The data set DATA.SAMPLE_Q4 has 5 observations and 5 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+27
+28         /* Author: Jonas */
+29         /* Purpose: Concatenate data set save as local SAS dataset */
+30
+31
+32
+33         * 1 means keep all data sets;
+34         * 0 means keep only the final data set;
+35         %let keep = 1;
+36
+37
+38
+39
+40         * genrate the name of data sets;
+41
+42         %let d_comb =;
+43
+44         %macro get_name();
+45           %do i = 1 %to 4;
+46             %let d_comb = &d_comb DATA.sample_Q&i;
+47           %end;
+48         %mend get_name;
+49
+50         %get_name();
+51
+52         %put Using data sets: &d_comb;
+Using data sets: DATA.sample_Q1 DATA.sample_Q2 DATA.sample_Q3 DATA.sample_Q4
+53
+54
+55         * concatenate the sample data;
+56         data sample;
+57           set &d_comb;
+58           drop tran_flg;
+59         run;
+
+NOTE: There were 5 observations read from the data set DATA.SAMPLE_Q1.
+NOTE: There were 5 observations read from the data set DATA.SAMPLE_Q2.
+NOTE: There were 5 observations read from the data set DATA.SAMPLE_Q3.
+NOTE: There were 5 observations read from the data set DATA.SAMPLE_Q4.
+NOTE: The data set WORK.SAMPLE has 20 observations and 4 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.03 seconds
+      cpu time            0.03 seconds
+      
+
+60
+61         * export data as csv file;
+62         proc export data = sample
+63           outfile = "&p_data/sample.csv"
+64           dbms = csv;
+65         run;
+66         /**********************************************************************
+67         *   PRODUCT:   SAS
+68         *   VERSION:   9.4
+69         *   CREATOR:   External File Interface
+70         *   DATE:      01JAN20
+71         *   DESC:      Generated SAS Datastep Code
+72         *   TEMPLATE SOURCE:  (None Specified.)
+73         ***********************************************************************/
+74            data _null_;
+75            %let _EFIERR_ = 0; /* set the ERROR detection macro variable */
+76            %let _EFIREC_ = 0;     /* clear export record count macro variable */
+77            file '/tmp/work/r_df21baed98c44a01bd06161b52ad2534/work/41e24b00-50f1-46fe-9678-861d2ad2236e/sample.csv' delimiter=',' DSD DROPOVER lrecl=32767;
+78            if _n_ = 1 then        /* write column names or labels */
+79             do;
+80               put
+81                  "loan_id"
+82               ','
+83                  "oltv"
+84               ','
+85                  "dti"
+86               ','
+87                  "cscore_b"
+88               ;
+89             end;
+90           set WORK.SAMPLE end=EFIEOD;
+91               format loan_id $12. ;
+92               format oltv best12. ;
+93               format dti best12. ;
+94               format cscore_b best12. ;
+95             do;
+96               EFIOUT + 1;
+97               put loan_id $ @;
+98               put oltv @;
+99               put dti @;
+100              put cscore_b ;
+101              ;
+102            end;
+103           if _ERROR_ then call symputx('_EFIERR_',1);  /* set ERROR detection macro variable */
+104           if EFIEOD then call symputx('_EFIREC_',EFIOUT);
+105           run;
+NOTE: 21 records were written to the file '/tmp/work/r_df21baed98c44a01bd06161b52ad2534/work/41e24b00-50f1-46fe-9678-861d2ad2236e/sample.csv'.
+      The minimum record length was 16.
+      The maximum record length was 25.
+NOTE: There were 20 observations read from the data set WORK.SAMPLE.
+20 records created in /tmp/work/r_df21baed98c44a01bd06161b52ad2534/work/41e24b00-50f1-46fe-9678-861d2ad2236e/sample.csv from WORK.SAMPLE.
+NOTE: "/tmp/work/r_df21baed98c44a01bd06161b52ad2534/work/41e24b00-50f1-46fe-9678-861d2ad2236e/sample.csv" file was successfully created.
+NOTE: PROCEDURE EXPORT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+106
+107        * delete the quarterly dataset;
+108        %if ^&keep %then %do;
+109          proc datasets library = DATA nolist;
+110            delete &d_comb;
+111          run;
+112        %end;
+113
+114
+115
+116

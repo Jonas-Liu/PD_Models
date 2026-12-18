@@ -1,0 +1,20 @@
+{
+  "_captured_at": "2026-12-18T04:49:49.362488Z",
+  "_captured_run_id": "r_e8abb1a4c9dc420bb88ef35c07dc31ef",
+  "status": "ok",
+  "exit_code": 0,
+  "log_contains": [
+    "NOTE: The data set PD_DATA.DATA has 100 observations and 9 variables.",
+    "NOTE: PROCEDURE SURVEYSELECT used (Total process time):",
+    "NOTE: The data set WORK.XYZ has 10 observations and 9 variables.",
+    "NOTE: PROCEDURE STANDARD used (Total process time):"
+  ],
+  "log_does_not_contain": [
+    "ERROR:",
+    "[JENNER-ERROR"
+  ],
+  "diagnostics": {
+    "parse_warnings": [],
+    "runtime_warnings": []
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "_captured_at": "2026-12-18T04:49:50.287155Z",
+  "_captured_run_id": "r_df21baed98c44a01bd06161b52ad2534",
+  "status": "ok",
+  "exit_code": 0,
+  "log_contains": [
+    "NOTE: The data set DATA.SAMPLE_Q1 has 5 observations and 5 variables.",
+    "NOTE: The data set DATA.SAMPLE_Q2 has 5 observations and 5 variables.",
+    "NOTE: The data set DATA.SAMPLE_Q3 has 5 observations and 5 variables.",
+    "NOTE: The data set DATA.SAMPLE_Q4 has 5 observations and 5 variables."
+  ],
+  "log_does_not_contain": [
+    "ERROR:",
+    "[JENNER-ERROR"
+  ],
+  "diagnostics": {
+    "parse_warnings": [],
+    "runtime_warnings": []
+  }
+}

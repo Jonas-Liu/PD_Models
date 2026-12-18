@@ -1,0 +1,7 @@
+{
+  "bundle": "t005_macro_variable_analysis",
+  "source_file": "PD Model/Method/multi-analysis.sas",
+  "source_blob_sha": "bd3cd4d7c84899ec4b61b4f12832ac823171c1c1",
+  "source_commit": "d68cddb6a486e6777c44b5bc5409e54cdcb90972",
+  "notes": "Their macro-variable analysis (surveyselect, standard, corr, princomp, factor) with the two PROC CORR steps that read columns outside the KEEP list left out; autoexec supplies a mock PD_DATA.data."
+}

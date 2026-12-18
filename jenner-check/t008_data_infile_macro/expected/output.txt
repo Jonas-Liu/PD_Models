@@ -1,0 +1,54 @@
+                                                   The Jenner System               04:49 Friday, December 18, 2026     1
+
+               o                                o    o              c  f   p  n o          c   r        o        f
+       l       r                         o      r    r              s  t p r  u c          s m e        r        r  p
+       o       i           s             r      i    i        n     c  h u o  m c        m c i l        i        s  r
+       a       g           e             i      g    g      o u     o  b r p  _ _ s   z  i o _ o        g        t  o
+       n       _           l             g      _    _   o  c m     r  _ p _  u s t   i  _ r t _        _        _  d
+O      _       c           l             _      a    t   l  l _  d  e  f o t  n t a   p  p e y f        d        d  u
+b      i       h           e             r      m    r   t  t b  t  _  l s y  i a t   _  c _ p l        t        t  c
+s      d       n           r             t      t    m   v  v o  i  b  g e p  t t e   3  t c e g        e        e  t
+
+1 100000000001 R BANK OF EXAMPLE, N.A. 4.875 200000 360 80 80 1 35 720 N P SF 1 P NC 278 . . 1   03/01/10 05/01/10 fr30
+2 100000000002 B SAMPLE MORTGAGE CO    5.125 150000 360 90 90 2 42 665 Y R PU 1 P VA 235 . . 1   02/01/10 04/01/10 fr30
+3 100000000003 C EXAMPLE FUNDING LLC   4.750 310000 360 70 70 1 28 770 N C SF 1 I NC 277 . . 1   03/01/10 05/01/10 fr30
+
+
+                                                   The Jenner System               04:49 Friday, December 18, 2026     2
+
+                                                         y_       y_
+                                                       curr_     act_        x_          y_             x_
+       Obs    loan_id         y_servicer                rte       upb     loan_age    rem_mths    adj_rem_months
+
+        1     100000000001    BANK OF EXAMPLE, N.A.    4.875    199500        1          359            359
+        2     100000000001    BANK OF EXAMPLE, N.A.    4.875    199000        2          358            358
+        3     100000000002    SAMPLE MORTGAGE CO       5.125    149700        1          359            359
+        4     100000000003    EXAMPLE FUNDING LLC      4.750    309500        1          359            359
+
+
+                           x_          y_         z_       fcc_     pp_     ar_     ie_    tax_     ns_
+       Obs    msa      dlq_status    mod_ind    zb_code    cost    cost    cost    cost    cost    procs
+
+        1     27401        0            N                    .       .       .       .       .       .
+        2     27401        0            N                    .       .       .       .       .       .
+        3     23501        1            N                    .       .       .       .       .       .
+        4     27701        0            N                    .       .       .       .       .       .
+
+
+               ce_      rmw_      o_       non_         prin_        repch_       prin_       serv_
+       Obs    procs    procs    procs    int_upb    forg_upb_fhfa     flag     forg_upb_o    transfer
+
+        1       .        .        .         .             .                         .
+        2       .        .        .         .             .                         .
+        3       .        .        .         .             .                         .
+        4       .        .        .         .             .                         .
+
+
+                          maturity_    monthly_                               disp_
+       Obs      zb_dte       date       rpr_prd    lpi_date    fcc_date        date
+
+        1            .     02/01/40    03/01/10           .           .           .
+        2            .     02/01/40    04/01/10           .           .           .
+        3            .     01/01/40    03/01/10           .           .           .
+        4            .     02/01/40    03/01/10           .           .           .
+

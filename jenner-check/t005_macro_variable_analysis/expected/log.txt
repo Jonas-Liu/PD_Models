@@ -1,0 +1,198 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4          /* run-time setup: the PD_DATA library the script expects, backed by the work area */
+5          options dlcreatedir;
+6          libname PD_DATA "%sysfunc(getoption(work))/pd_data";
+NOTE: Library PD_DATA was created.
+NOTE: Libref PD_DATA was successfully assigned as follows:
+      Engine:        PARQUET
+      Physical Name: /tmp/work/r_e8abb1a4c9dc420bb88ef35c07dc31ef/work/6b11bc11-cfce-4e39-abb5-5f0d044b9450/pd_data
+7
+8          /* mock loan-level data with the macroeconomic columns the script analyses */
+9          data PD_DATA.data;
+10           call streaminit(2024);
+11           do i = 1 to 100;
+12             loan_id = cats("L", put(i, z4.));
+13             base = rand("normal");
+14             HS      = 1000 + 80*base + 40*rand("normal");
+15             GDP     = 2 + 0.6*base + 0.8*rand("normal");
+16             UMP     = 6 - 0.9*base + 0.5*rand("normal");
+17             Rate    = 3 + 0.5*rand("normal") + 0.2*base;
+18             PPI     = 200 + 15*base + 10*rand("normal");
+19             Permits = 900 + 60*base + 50*rand("normal");
+20             Payroll = 130000 + 2000*base + 1500*rand("normal");
+21             HPI     = 150 + 12*base + 8*rand("normal");
+22             output;
+23           end;
+24           drop i base;
+25         run;
+
+NOTE: The data set PD_DATA.DATA has 100 observations and 9 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+26
+27         /* Author: Arjav */
+28         /* Purpose: Univariate analysis for all variables */
+29
+30
+31
+32
+33
+34
+35         /* %let var = loan_id orig_amt orig_dte oltv dti GDP HS UMP Permits Payrolls; */
+36         /*   proc sort data = PD_DATA.data(keep = loan_id &driver final_stat) out = uni tagsort; */
+37         /*     by loan_id; */
+38         /*   run; */
+39
+40
+41         %let xlvar = Orig_amt oltv dti Cscore_b Curr_rte Loan_age CLTV ;
+42         %let xmvar =  HS GDP UMP Rate PPI Permits Payroll HPI ;
+43         %let xtrans = Rate_MDT HS_MDT UMP_MDT PPI_MDT HOP_MDT ;
+44         %let xvar = Orig_amt oltv dti Cscore_b Curr_rte Loan_age CLTV Rate GDP HS UMP PPI Permits Payroll HPI Rate_MDT HS_MDT UMP_MDT PPI_MDT HOP_MDT;
+45         %let tempvar = Orig_amt oltv dti Cscore_b Curr_rte Loan_age CLTV Rate_MDT HS_MDT UMP_MDT PPI_MDT HOP_MDT;
+46
+47
+48
+49         %let portion = 0.1;
+50         %let n_seed = 7919;
+51         proc surveyselect data = PD_DATA.data (keep = loan_id &xmvar)
+52           noprint
+53           method = SRS
+54           out = temp_macro
+55           rate = &portion
+56           seed = &n_seed;
+57         run;
+NOTE: PROCEDURE SURVEYSELECT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+58
+59
+60         /* Standardizing the Macros   */
+61
+62         proc standard data = temp_macro  mean = 0 std = 1 out = xyz ;
+63         run;
+
+NOTE: There were 10 observations read from the data set WORK.TEMP_MACRO.
+NOTE: The data set WORK.XYZ has 10 observations and 9 variables.
+NOTE: PROCEDURE STANDARD used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+64
+65         /* Finding correlation in the data since different units*/
+66
+67         /* Correlation for all macrovariables */
+68
+69         proc corr data = temp_macro plots = none  pearson ;
+70         var &xmvar ;
+71         run;
+NOTE: PROCEDURE CORR used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+72
+73
+74         /* n PLOTS=SCORE(ELLIPSE NCOMP=3)  */
+75         /* Principal Component Analysis */
+76
+77         proc standard data = temp_macro  mean = 0 std = 1 out = xyz ;
+78         run;
+
+NOTE: There were 10 observations read from the data set WORK.TEMP_MACRO.
+NOTE: The data set WORK.XYZ has 10 observations and 9 variables.
+NOTE: PROCEDURE STANDARD used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+79
+80         proc princomp data = xyz out = PCA plots(ncomp = 3) = all n = 3 standard;
+81         var &xmvar;
+82         run;
+NOTE: Eigenvalues of the Correlation Matrix:
+NOTE:   Prin1: Eigenvalue=5.008325  Proportion=0.6260  Cumulative=0.6260
+NOTE:   Prin2: Eigenvalue=1.272825  Proportion=0.1591  Cumulative=0.7851
+NOTE:   Prin3: Eigenvalue=0.738548  Proportion=0.0923  Cumulative=0.8775
+NOTE: Eigenvectors:
+NOTE:   Variable          Prin1      Prin2      Prin3
+NOTE:   HS              0.363581   -0.306536    0.213440
+NOTE:   GDP             0.404915    0.202715    0.132189
+NOTE:   UMP            -0.373540   -0.018064    0.461243
+NOTE:   Rate            0.190104    0.629330    0.577631
+NOTE:   PPI             0.358298    0.128687   -0.496428
+NOTE:   Permits         0.400565   -0.230662    0.139442
+NOTE:   Payroll         0.315766   -0.542734    0.326922
+NOTE:   HPI             0.373690    0.322852   -0.133432
+NOTE: Number of Observations: 10
+NOTE: Analysis based on Correlation Matrix
+NOTE: The data set WORK.PCA has 10 observations and 12 variables.
+NOTE: PROCEDURE PRINCOMP used (Total process time):
+      real time           0.73 seconds
+      cpu time            0.71 seconds
+      
+
+83
+84         proc plot data = PCA;
+85         plot prin3*prin2  ;
+86         run;
+87
+88         proc print data = PCA (obs=100);
+NOTE: PROC PLOT produced 1 plot(s) from 10 observations.
+NOTE: PROCEDURE PLOT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+89         run;
+
+NOTE: There were 10 observations read from the data set WORK.PCA.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+90
+91
+92
+93         /* Factor Analysis */
+94
+95         proc factor data = xyz
+96         method = principal
+97         priors= one
+98         rotate = none
+99         scree;
+100        var &xmvar;
+101        run;
+NOTE: PROCEDURE FACTOR used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+102
+103
+104        proc factor data = xyz
+105        method = principal
+106        priors= one
+107        nfactors = 3
+108        rotate = none
+109        fuzz = 0.3
+110        outstat = Macros_variables
+111        plot nplot = 3
+112        out = abc;
+113        var &xmvar;
+114        run;
+NOTE: PROCEDURE FACTOR used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+115

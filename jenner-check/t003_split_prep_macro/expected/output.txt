@@ -1,0 +1,9 @@
+                                                   The Jenner System               04:49 Friday, December 18, 2026     1
+
+                                                   The FREQ Procedure
+
+                                                                   Cumulative    Cumulative
+                             next_stat    Frequency     Percent     Frequency      Percent
+                             --------------------------------------------------------------
+                             DEL                40       83.33            40        83.33
+                             SDQ                 8       16.67            48       100.00
